@@ -2,7 +2,7 @@
 :root { --rot: #ff1f3d; --weiss: #f5f5f7; --grau: #9a9aa3; --linie: rgba(255,255,255,.12); --glas: rgba(12,12,16,.62); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #050506; color: var(--weiss); font: 13px/1.35 "Segoe UI", system-ui, sans-serif; user-select: none; }
-#welt { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
+#welt { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
 #welt.zeigt { cursor: pointer; }
 #welt.zieht { cursor: grabbing; }
 
@@ -157,3 +157,19 @@ body.besucher .rolle { border-color: #ffb02e; }
 .bb-knoepfe button[data-a="bestaetigen"]:hover { border-color: #2ee59d; background: rgba(46,229,157,.2); }
 .bb-knoepfe button[data-a="ablehnen"]:hover { border-color: var(--rot); }
 .bb-leer { text-align: center; font-size: 34px; padding: 10px; opacity: .6; }
+
+/* Touch: Joystick */
+#stick { position: fixed; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 132px; height: 132px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.06), rgba(255,255,255,.14)); border: 2px solid rgba(255,255,255,.28); backdrop-filter: blur(4px);
+  touch-action: none; z-index: 20; opacity: .7; transition: opacity .2s; }
+#stick.an { opacity: 1; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,31,61,.85); box-shadow: 0 0 18px rgba(255,31,61,.6); pointer-events: none; }
+body.touch #tasten { display: none; }
+@media (orientation: landscape) and (max-height: 500px) { #stick { width: 112px; height: 112px; bottom: 16px; } #stick i { width: 50px; height: 50px; margin: -25px 0 0 -25px; } }
+
+@media (max-width: 640px) {
+  .logo { top: 12px; left: 14px; font-size: 18px; }
+  #team { top: 44px; max-width: calc(100vw - 16px); overflow-x: auto; gap: 4px; padding: 4px; scrollbar-width: none; }
+  #team button { width: 34px; height: 34px; flex: none; }
+  .rolle { left: auto; right: 12px; top: 10px; }
+}

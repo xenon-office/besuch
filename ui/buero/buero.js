@@ -1,5 +1,5 @@
 /* XENON · Das Büro – begehbare 3D-Startseite (Three.js, lokal unter /ui/lib/three).
-   Maus ziehen = umsehen, WASD/Pfeile/Mausrad = gehen, Klick auf Boden = hingehen, Klick auf Mitarbeiter = ansprechen
+   Maus ziehen = umsehen, WASD/Pfeile/Joystick = gehen, Klick auf Boden = hingehen, Klick auf Mitarbeiter = ansprechen
    und auf seinen Tisch schauen. Daten: /api/unternehmen (Status), /api/grabber/last (PC-Last, parallele Videos). */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
@@ -51,6 +51,7 @@ const kamera = new THREE.PerspectiveCamera(62, 1, 0.05, 900);
 function groesse() {
   renderer.setSize(innerWidth, innerHeight, false);
   kamera.aspect = innerWidth / innerHeight;
+  kamera.fov = kamera.aspect >= 1 ? 62 : Math.min(92, 2 * Math.atan(Math.tan(31 * Math.PI / 180) * Math.min(1.9, 1.15 / kamera.aspect)) * 180 / Math.PI);   // hochkant: mehr Sichtfeld
   kamera.updateProjectionMatrix();
 }
 addEventListener("resize", groesse);
@@ -513,7 +514,8 @@ function minisZeichnen(p) {
 /* ---------- Kamera: gehen, umsehen, fokussieren ---------- */
 const blick = { pos: new THREE.Vector3(-6, 14, 55), yaw: -0.1, pitch: -0.2 };
 const ziel = { pos: new THREE.Vector3(1.2, AUGE, 10.6), yaw: 0.12, pitch: -0.1 };
-let fokus = null, vorFokus = null, flug = null;
+let fokus = null, vorFokus = null, flug = null, bewegt = false;
+const weg = [];                                  // Zwischenziele (z. B. durch die Tür)
 const tasten = new Set();
 window.xenonPos = () => ziel.pos.toArray();                 // nur zum Testen (Position des Besuchers)
 
@@ -634,16 +636,31 @@ canvas.addEventListener("pointerup", () => {
   else if (t.art === "boden") hingehen(t.punkt);
 });
 canvas.addEventListener("dblclick", () => { if (BESUCHER) return; const t = treffer(); if (t && t.art === "mitarbeiter") ohneProjekt(t.id) ? schrankOeffnen(BEREICH[t.id]) : oeffnen(t.id); });
-canvas.addEventListener("wheel", (e) => {
-  if (fokus) { if (e.deltaY > 0) zurueck(); return; }
-  const vor = new THREE.Vector3(-Math.sin(ziel.yaw), 0, -Math.cos(ziel.yaw));
-  const alt = ziel.pos.clone(); ziel.pos.addScaledVector(vor, -Math.sign(e.deltaY) * 1.1); begrenzen(ziel.pos, alt); if (zielAlt) zielAlt.copy(ziel.pos);
-}, { passive: true });
+canvas.addEventListener("wheel", (e) => { if (fokus && e.deltaY > 0) zurueck(); }, { passive: true });          // Mausrad bewegt nicht mehr (nur: aus dem Fokus zurück)
+/* ---------- Touch: Joystick links zum Laufen, Wischen im Bild zum Umsehen ---------- */
+const TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const stick = { x: 0, y: 0, id: null };           // x: rechts +, y: vorwärts +
+if (TOUCH) {
+  document.body.classList.add("touch");
+  const feld = $("stick"), knopf = feld.firstElementChild; feld.hidden = false;
+  const setzen = (e) => {
+    const r = feld.getBoundingClientRect(), R = r.width / 2;
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const l = Math.hypot(dx, dy), m = R * 0.8;
+    if (l > m) { dx *= m / l; dy *= m / l; }
+    knopf.style.transform = `translate(${dx}px, ${dy}px)`;
+    const k = Math.hypot(dx, dy) / m; stick.x = k > 0.12 ? (dx / m) : 0; stick.y = k > 0.12 ? (-dy / m) : 0;
+  };
+  const los = () => { stick.x = stick.y = 0; stick.id = null; knopf.style.transform = ""; feld.classList.remove("an"); };
+  feld.addEventListener("pointerdown", (e) => { e.preventDefault(); stick.id = e.pointerId; feld.setPointerCapture(e.pointerId); feld.classList.add("an"); setzen(e); });
+  feld.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) setzen(e); });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) feld.addEventListener(n, (e) => { if (e.pointerId === stick.id) los(); });
+  addEventListener("blur", los);
+}
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") { ordnerZu(); zurueck(); wissenBlaseZu(); $("anlernen").hidden = true; }
   const n = Number(e.key); if (n >= 1 && n <= 9) { const id = Object.keys(plaetze)[n - 1]; if (id) fokussieren(id); }
+  if (e.target && /^(input|textarea)$/i.test(e.target.tagName)) return;
   tasten.add(e.key.toLowerCase());
-  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(e.key.toLowerCase()) && fokus) zurueck();
 });
 addEventListener("keyup", (e) => tasten.delete(e.key.toLowerCase()));
 addEventListener("blur", () => tasten.clear());
@@ -1926,14 +1943,20 @@ function schritt(jetzt) {
     if (!zielAlt) zielAlt = ziel.pos.clone();
     const vor = new THREE.Vector3(-Math.sin(ziel.yaw), 0, -Math.cos(ziel.yaw)), seite = new THREE.Vector3(Math.cos(ziel.yaw), 0, -Math.sin(ziel.yaw));
     const tempo = (tasten.has("shift") ? 7 : 3.6) * dt;
-    if (tasten.has("w") || tasten.has("arrowup")) ziel.pos.addScaledVector(vor, tempo);
-    if (tasten.has("s") || tasten.has("arrowdown")) ziel.pos.addScaledVector(vor, -tempo);
-    if (tasten.has("a")) ziel.pos.addScaledVector(seite, -tempo);
-    if (tasten.has("d")) ziel.pos.addScaledVector(seite, tempo);
+    let vx = 0, vz = 0;                                                   // vorwärts / seitwärts (-1…1)
+    if (tasten.has("w") || tasten.has("arrowup")) vz += 1;
+    if (tasten.has("s") || tasten.has("arrowdown")) vz -= 1;
+    if (tasten.has("d")) vx += 1;
+    if (tasten.has("a")) vx -= 1;
+    vx += stick.x; vz += stick.y;
+    const l = Math.hypot(vx, vz); if (l > 1) { vx /= l; vz /= l; }          // diagonal nicht schneller
+    bewegt = l > 0.05;
+    if (bewegt) { if (fokus && !flug) zurueck(); ziel.pos.addScaledVector(vor, vz * tempo * (TOUCH ? 1.25 : 1)).addScaledVector(seite, vx * tempo * (TOUCH ? 1.25 : 1)); weg.length = 0; }
     if (tasten.has("arrowleft")) ziel.yaw += 1.8 * dt;
     if (tasten.has("arrowright")) ziel.yaw -= 1.8 * dt;
     begrenzen(ziel.pos, zielAlt); zielAlt.copy(ziel.pos);
   }
+  if (weg.length && !fokus && blick.pos.distanceTo(ziel.pos) < 0.8) ziel.pos.copy(weg.shift());
   if (flug) {
     flug.t = Math.min(1, flug.t + dt / flug.dauer);
     const k = flug.t < 0.5 ? 4 * flug.t ** 3 : 1 - (-2 * flug.t + 2) ** 3 / 2;
@@ -1945,7 +1968,7 @@ function schritt(jetzt) {
     blick.pos.lerp(ziel.pos, a);
     blick.yaw += (ziel.yaw - blick.yaw) * Math.min(1, a * 2);
     blick.pitch += (ziel.pitch - blick.pitch) * Math.min(1, a * 2);
-    const wippen = tasten.size ? Math.sin(t * 9) * 0.025 : 0;
+    const wippen = bewegt ? Math.sin(t * 9) * 0.025 : 0;
     kamera.position.set(blick.pos.x, blick.pos.y + wippen, blick.pos.z);
     kamera.quaternion.copy(quatAus(blick.yaw, blick.pitch));
   }
