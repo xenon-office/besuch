@@ -460,7 +460,8 @@ const ziel = { pos: new THREE.Vector3(3, AUGE, 47.5), yaw: 0.12, pitch: 0.05 }; 
 let fokus = null, vorFokus = null, flug = null, bewegt = false;
 const weg = [];                                  // Zwischenziele (z. B. durch die Tür)
 const tasten = new Set();
-window.xenonSetzen = (x, z, yaw = 0, pitch = 0, y = AUGE) => { ziel.pos.set(x, y, z); ziel.yaw = yaw; ziel.pitch = pitch; blick.pos.copy(ziel.pos); blick.yaw = yaw; blick.pitch = pitch; flug = null; kamera.position.copy(ziel.pos); kamera.quaternion.copy(quatAus(yaw, pitch)); };   // zum Testen
+window.xenonSetzen = (x, z, yaw = 0, pitch = 0, y = AUGE) => { ziel.pos.set(x, y, z); if (zielAlt) zielAlt.copy(ziel.pos); weg.length = 0; ziel.yaw = yaw; ziel.pitch = pitch; blick.pos.copy(ziel.pos); blick.yaw = yaw; blick.pitch = pitch; flug = null; kamera.position.copy(ziel.pos); kamera.quaternion.copy(quatAus(yaw, pitch)); };   // zum Testen
+window.xenonGehe = (x, z) => hingehen({ x, z });
 window.xenonPos = () => ziel.pos.toArray();                 // nur zum Testen (Position des Besuchers)
 
 function quatAus(yaw, pitch) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ")); }
@@ -530,8 +531,7 @@ function hingehen(punkt) {
     if (p.z > IMMO.z0 - 0.6 && p.x > IMMO.x0 - 0.4 && imHaus(p)) p.z = IMMO.z0 - 0.6;                  // Kreppband
     const G = SPERR_GRABBER; if (p.x > G.x0 - 0.3 && p.x < G.x1 + 0.3 && p.z > G.z0 - 0.3 && p.z < G.z1 + 0.3) return fx.toast("🔒", "fehler", 1200);   // Glaswand
   }
-  const route = wegPlanen(ziel.pos, p);
-  ziel.pos.copy(route.shift()); weg.length = 0; weg.push(...route);
+  weg.length = 0; weg.push(...wegPlanen(ziel.pos, p));                // schrittweise abgelaufen (siehe schritt)
 }
 function begrenzen(v, alt) {
   v.x = Math.max(AUSSEN.x0, Math.min(AUSSEN.x1, v.x)); v.z = Math.max(RAUM.z0 + 0.8, Math.min(AUSSEN.z1, v.z));
@@ -1919,7 +1919,11 @@ function schritt(jetzt) {
     if (tasten.has("arrowright")) ziel.yaw -= 1.8 * dt;
     begrenzen(ziel.pos, zielAlt); zielAlt.copy(ziel.pos);
   }
-  if (weg.length && !fokus && blick.pos.distanceTo(ziel.pos) < 0.8) ziel.pos.copy(weg.shift());
+  if (weg.length && !fokus) {                                           // Klick-Ziel / Türen: mit festem Tempo abgehen
+    const w = weg[0], dx = w.x - ziel.pos.x, dz = w.z - ziel.pos.z, d = Math.hypot(dx, dz), schr = 6 * dt;
+    if (d <= schr) { ziel.pos.x = w.x; ziel.pos.z = w.z; weg.shift(); } else { ziel.pos.x += (dx / d) * schr; ziel.pos.z += (dz / d) * schr; }
+    zielAlt.copy(ziel.pos); bewegt = true;
+  }
   if (flug) {
     flug.t = Math.min(1, flug.t + dt / flug.dauer);
     const k = flug.t < 0.5 ? 4 * flug.t ** 3 : 1 - (-2 * flug.t + 2) ** 3 / 2;
