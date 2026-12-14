@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>XENON</title>
+<link rel="icon" href="./ui/xenon.ico">
+<link rel="stylesheet" href="./ui/effekte/effekte.css">
+<link rel="stylesheet" href="./ui/buero/buero.css">
+<script src="./config.js"></script>
+<script src="./statik.js"></script>
+<script type="importmap">{ "imports": { "three": "./ui/lib/three/three.module.js", "three/addons/": "./ui/lib/three/" } }</script>
+</head>
+<body>
+<canvas id="welt"></canvas>
+
+<a class="logo" href="/" title="XENON"><span class="x">X</span>ENON</a>
+
+<nav id="team"></nav>
+
+<a id="rolle" class="rolle" hidden></a>
+
+<div id="blase" hidden>
+  <div class="b-kopf"><span id="b_symbol"></span><b id="b_name"></b><i id="b_punkt"></i></div>
+  <div class="b-zahlen" id="b_zahlen"></div>
+  <div class="b-knoepfe">
+    <button id="b_los" class="rund rot" title="Losschicken">▶</button>
+    <button id="b_stopp" class="rund" title="Zurückrufen">■</button>
+    <a id="b_platz" class="rund" title="Arbeitsplatz öffnen">⤢</a>
+  </div>
+</div>
+
+<button id="zurueck" class="rund" title="Zurück (Esc)" hidden>✕</button>
+
+<div id="tasten"><span>W</span><span>A</span><span>S</span><span>D</span><em>🖱</em></div>
+
+<div id="wissen_blase" hidden>
+  <div class="w-kopf"><b id="w_titel"></b><a id="w_mehr" class="rund" title="Alles dazu">⤢</a></div>
+  <ul id="w_liste"></ul>
+</div>
+
+<div id="anlernen" hidden>
+  <div class="a-box"><span>🔗</span><input id="a_feld" placeholder="youtube.com/@…" autocomplete="off"><button id="a_los" class="rund rot" title="Anlernen">➕</button></div>
+</div>
+
+<div id="ordner" hidden>
+  <div class="o-kopf"><b id="o_kopf"></b><button id="o_zu" class="rund" title="Zu">✕</button></div>
+  <div class="o-liste" id="o_liste"></div>
+</div>
+
+<div id="besucherbox" hidden>
+  <div class="o-kopf"><b id="bb_kopf"></b><button id="bb_zu" class="rund" title="Zu">✕</button></div>
+  <label id="bb_ablage" class="bb-ablage" title="PDF"><span>📥</span><input id="bb_datei" type="file" accept=".pdf,.txt,.png,.jpg,.jpeg" multiple hidden></label>
+  <div class="bb-notiz"><input id="bb_notiz" maxlength="500" placeholder="✎" autocomplete="off"><button id="bb_senden" class="rund rot" title="Senden">➤</button></div>
+  <div id="bb_liste"></div>
+</div>
+
+<div id="vorhang"></div>
+
+<div id="ohne3d" hidden></div>
+
+<script src="./ui/effekte/effekte.js"></script>
+<script type="module" src="./ui/buero/buero.js"></script>
+</body>
+</html>
