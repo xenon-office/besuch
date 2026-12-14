@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/RoundedBoxGeometry.js";
+import { weltBauen, innenBauen, STRASSE } from "./welt.js";
 
 const $ = (id) => document.getElementById(id);
 const ROLLE = await fetch("/api/rolle").then((r) => r.json()).catch(() => ({ rolle: "besucher" }));   // Rolle kommt vom Server
@@ -44,7 +45,7 @@ szene.background = new THREE.Color(0x07070a);
 szene.fog = new THREE.Fog(0x07070a, 22, 60);
 const pmrem = new THREE.PMREMGenerator(renderer);
 szene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-szene.environmentIntensity = 0.28;
+szene.environmentIntensity = 0.4;
 
 const kamera = new THREE.PerspectiveCamera(62, 1, 0.05, 900);
 
@@ -105,6 +106,8 @@ const kurz = (n) => { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(1)
 
 /* ---------- Raum ---------- */
 const pickbar = [];
+const TUER = [-1.0, 0.5];                 // Eingangstür in der Vorderfront (x)
+let welt = null;
 {
   const breite = RAUM.x1 - RAUM.x0, tiefe = RAUM.z1 - RAUM.z0, mx = (RAUM.x0 + RAUM.x1) / 2, mz = (RAUM.z0 + RAUM.z1) / 2;
   // Boden mit Fliesenfugen
@@ -124,17 +127,13 @@ const pickbar = [];
   hinten.position.set(mx, hoehe / 2, RAUM.z0); hinten.receiveShadow = true; szene.add(hinten);
   const rechts = new THREE.Mesh(new THREE.PlaneGeometry(tiefe, hoehe), M.wand);
   rechts.rotation.y = -Math.PI / 2; rechts.position.set(RAUM.x1, hoehe / 2, mz); rechts.receiveShadow = true; szene.add(rechts);
-  const decke = new THREE.Mesh(new THREE.PlaneGeometry(breite, tiefe), new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 1 }));
-  decke.rotation.x = Math.PI / 2; decke.position.set(mx, hoehe, mz); szene.add(decke);
   const glas = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.9, depthWrite: false });
   const glasL = new THREE.Mesh(new THREE.PlaneGeometry(tiefe, hoehe), glas);
   glasL.rotation.y = Math.PI / 2; glasL.position.set(RAUM.x0, hoehe / 2, mz); szene.add(glasL);
-  const glasV = new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), glas);
-  glasV.rotation.y = Math.PI; glasV.position.set(mx, hoehe / 2, RAUM.z1); szene.add(glasV);
   for (let z = RAUM.z0; z <= RAUM.z1 + 0.01; z += tiefe / 8) szene.add(setze(box(0.08, hoehe, 0.08, M.dunkel, 0), RAUM.x0, hoehe / 2, z));
-  for (let x = RAUM.x0; x <= RAUM.x1 + 0.01; x += breite / 9) szene.add(setze(box(0.08, hoehe, 0.08, M.dunkel, 0), x, hoehe / 2, RAUM.z1));
-  szene.add(setze(box(0.14, 0.12, tiefe, M.dunkel, 0), RAUM.x0, 0.06, mz), setze(box(breite, 0.12, 0.14, M.dunkel, 0), mx, 0.06, RAUM.z1));
-  stadt();
+  szene.add(setze(box(0.14, 0.12, tiefe, M.dunkel, 0), RAUM.x0, 0.06, mz));
+  innenBauen({ szene, box, setze, leucht, leinwand, M, RAUM, HOEHE, SCHRIFT, tuer: TUER, pflanze, boden: (o) => { o.userData.ziel = { art: "boden" }; pickbar.push(o); } });
+  welt = weltBauen({ szene, box, setze, leucht, leinwand, M, RAUM, HOEHE, SCHRIFT, EMOJI, pickbar, tuer: TUER });
 
   // Logo an der Rückwand
   const l = leinwand(1024, 256);
@@ -150,62 +149,6 @@ const pickbar = [];
   pflanze(-11, -7); pflanze(11, -7); pflanze(-11, 12); pflanze(11.1, 11.8, 1.3); pflanze(3.2, -7.1, 0.9); pflanze(-3.2, -7.1, 0.9);
 }
 
-
-/* ---------- Stadt draußen: Etage hoch oben in einem Turm, Nacht ---------- */
-function stadt() {
-  let zufall = 11; const rnd = () => ((zufall = (zufall * 16807) % 2147483647) / 2147483647);
-  // Fenster-Textur für die Türme (eine, gekachelt)
-  const ft = leinwand(256, 512), fg = ft.g;
-  fg.fillStyle = "#06070b"; fg.fillRect(0, 0, 256, 512);
-  for (let y = 3; y < 512; y += 20) {
-    const etageAn = rnd() < 0.75;
-    for (let x = 3; x < 256; x += 16) {
-      const r = rnd(); if (!etageAn || r < 0.72) continue;
-      fg.fillStyle = r > 0.985 ? "rgba(140,200,255,.8)" : `rgba(255,${185 + rnd() * 45},${110 + rnd() * 60},${0.25 + rnd() * 0.45})`;
-      fg.fillRect(x, y, 10, 12);
-    }
-  }
-  ft.tex.wrapS = ft.tex.wrapT = THREE.RepeatWrapping;
-  const turmGeo = new THREE.BoxGeometry(1, 1, 1);
-  const blink = [];
-  for (let i = 0; i < 110; i++) {
-    const w = rnd() * Math.PI * 2, d = 85 + rnd() * 260;
-    const x = Math.cos(w) * d, z = 1 + Math.sin(w) * d;
-    if (x > RAUM.x1 + 20 && Math.abs(z) < 60) continue;          // hinter der Board-Wand sieht man nichts
-    const b = 16 + rnd() * 30, t = 16 + rnd() * 30, oben = -70 + rnd() * 110, unten = -260;
-    const mat = new THREE.MeshBasicMaterial({ map: ft.tex.clone(), fog: false, color: new THREE.Color().setHSL(0.6, 0.1, 0.35 + rnd() * 0.35) });
-    mat.map.needsUpdate = true; mat.map.repeat.set(b / 13, (oben - unten) / 48); mat.map.offset.set(rnd(), rnd());
-    const turm = new THREE.Mesh(turmGeo, mat);
-    turm.scale.set(b, oben - unten, t); turm.position.set(x, (oben + unten) / 2, z); turm.rotation.y = rnd() * 0.6;
-    szene.add(turm);
-    if (oben > 5) {
-      const lampe = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2030, fog: false, toneMapped: false }));
-      lampe.position.set(x, oben + 1, z); szene.add(lampe); blink.push(lampe);
-      if (rnd() < 0.35) {                                            // Spitze wie bei alten Wolkenkratzern
-        const spitze = new THREE.Mesh(new THREE.ConeGeometry(b * 0.25, 14 + rnd() * 18, 4), new THREE.MeshBasicMaterial({ color: 0x1a1c24, fog: false }));
-        spitze.position.set(x, oben + 8, z); szene.add(spitze); lampe.position.y = oben + 18;
-      }
-    }
-  }
-  // Stadtteppich unten: Straßenraster aus Licht
-  const bt = leinwand(1024, 1024), bg = bt.g;
-  bg.fillStyle = "#040406"; bg.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 26000; i++) { bg.fillStyle = `rgba(255,${170 + rnd() * 70},${90 + rnd() * 80},${rnd() * 0.5})`; bg.fillRect(rnd() * 1024, rnd() * 1024, 1.5, 1.5); }
-  bg.strokeStyle = "rgba(255,170,80,.55)"; bg.lineWidth = 2;
-  for (let p = 0; p < 1024; p += 32 + rnd() * 30) { bg.beginPath(); bg.moveTo(p, 0); bg.lineTo(p, 1024); bg.stroke(); bg.beginPath(); bg.moveTo(0, p); bg.lineTo(1024, p); bg.stroke(); }
-  bt.tex.wrapS = bt.tex.wrapT = THREE.RepeatWrapping; bt.tex.repeat.set(6, 6);
-  const teppich = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ map: bt.tex, fog: false }));
-  teppich.rotation.x = -Math.PI / 2; teppich.position.y = -240; szene.add(teppich);
-  // Himmel
-  const ht = leinwand(1024, 512), hg = ht.g;
-  const verlauf = hg.createLinearGradient(0, 0, 0, 512);
-  verlauf.addColorStop(0, "#020208"); verlauf.addColorStop(0.55, "#0c0a1c"); verlauf.addColorStop(0.8, "#2a1328"); verlauf.addColorStop(1, "#4a1a22");
-  hg.fillStyle = verlauf; hg.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 400; i++) { hg.fillStyle = `rgba(255,255,255,${rnd() * 0.7})`; hg.fillRect(rnd() * 1024, rnd() * 280, 1.2, 1.2); }
-  const himmel = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16, 0, Math.PI * 2, 0, Math.PI / 1.6), new THREE.MeshBasicMaterial({ map: ht.tex, side: THREE.BackSide, fog: false }));
-  szene.add(himmel);
-  stadt.blink = blink;
-}
 
 function pflanze(x, z, s = 1.1) {
   const g = new THREE.Group();
@@ -229,7 +172,7 @@ function sofa(x, z) {
 }
 
 /* ---------- Licht ---------- */
-szene.add(new THREE.HemisphereLight(0x8a90ff, 0x100808, 0.5));
+szene.add(new THREE.HemisphereLight(0xb8b4d8, 0x30241c, 1.0));
 const sonne = new THREE.DirectionalLight(0xfff1e6, 1.1);
 sonne.position.set(-6, 12, 8);
 sonne.castShadow = true;
@@ -512,11 +455,12 @@ function minisZeichnen(p) {
 }
 
 /* ---------- Kamera: gehen, umsehen, fokussieren ---------- */
-const blick = { pos: new THREE.Vector3(-6, 14, 55), yaw: -0.1, pitch: -0.2 };
-const ziel = { pos: new THREE.Vector3(1.2, AUGE, 10.6), yaw: 0.12, pitch: -0.1 };
+const blick = { pos: new THREE.Vector3(0, 15, 88), yaw: 0, pitch: -0.2 };                 // Anflug von oben auf die Straße
+const ziel = { pos: new THREE.Vector3(3, AUGE, 47.5), yaw: 0.12, pitch: 0.05 };           // Start: gegenüber auf dem Gehweg, Blick auf den Eingang
 let fokus = null, vorFokus = null, flug = null, bewegt = false;
 const weg = [];                                  // Zwischenziele (z. B. durch die Tür)
 const tasten = new Set();
+window.xenonSetzen = (x, z, yaw = 0, pitch = 0, y = AUGE) => { ziel.pos.set(x, y, z); ziel.yaw = yaw; ziel.pitch = pitch; blick.pos.copy(ziel.pos); blick.yaw = yaw; blick.pitch = pitch; flug = null; kamera.position.copy(ziel.pos); kamera.quaternion.copy(quatAus(yaw, pitch)); };   // zum Testen
 window.xenonPos = () => ziel.pos.toArray();                 // nur zum Testen (Position des Besuchers)
 
 function quatAus(yaw, pitch) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ")); }
@@ -559,6 +503,22 @@ function zurueck() {
   if (vorFokus) { Object.assign(ziel, { pos: vorFokus.pos, yaw: vorFokus.yaw, pitch: vorFokus.pitch }); }
   fliegen(ziel.pos.clone(), quatAus(ziel.yaw, ziel.pitch), 0.9);
 }
+const AUSSEN = { x0: -34, x1: 34, z1: STRASSE.gehweg1 - 0.8 };           // begehbarer Bereich draußen
+const imHaus = (v) => v.x > RAUM.x0 && v.x < RAUM.x1 && v.z > RAUM.z0 && v.z < RAUM.z1;
+function wegPlanen(von, nach) {                                          // Zwischenpunkte, damit man nur durch Türen geht
+  const wp = [], tm = (TUER[0] + TUER[1]) / 2;
+  const raeume = [{ ist: imHaus, tuer: [tm, RAUM.z1], vorn: 1.7, hinten: -1.7, aussenPlus: true }];
+  const zimmer = [PRAES]; if (!BESUCHER) zimmer.push(IMMO);
+  for (const R of zimmer) raeume.push({ ist: (v) => v.x > R.x0 && v.x < R.x1 && v.z > R.z0 && v.z < R.z1, tuer: [(R.tuer[0] + R.tuer[1]) / 2, R.z0], vorn: -1.1, hinten: 1.1 });
+  // Reihenfolge: erst aus dem Zimmer heraus, dann ins Haus bzw. aus dem Haus heraus, dann ins Zimmer hinein
+  const aus = [], ein = [];
+  for (const r of raeume) {
+    const a = r.ist(von), b = r.ist(nach); if (a === b) continue;
+    const draussen = new THREE.Vector3(r.tuer[0], AUGE, r.tuer[1] + (r.aussenPlus ? 1.7 : -1.1)), drinnen = new THREE.Vector3(r.tuer[0], AUGE, r.tuer[1] + (r.aussenPlus ? -1.7 : 1.1));
+    if (a) aus.push(drinnen, draussen); else ein.push(draussen, drinnen);
+  }
+  return [...aus, ...ein, nach];
+}
 function hingehen(punkt) {
   if (fokus) zurueck();
   const p = new THREE.Vector3(punkt.x, AUGE, punkt.z);
@@ -567,19 +527,22 @@ function hingehen(punkt) {
   if (weite > 1.6) p.sub(richtung.normalize().multiplyScalar(1.2));      // nicht in Dinge hineinlaufen
   begrenzen(p);
   if (BESUCHER) {
-    if (p.z > IMMO.z0 - 0.6 && p.x > IMMO.x0 - 0.4) p.z = IMMO.z0 - 0.6;                  // Kreppband
+    if (p.z > IMMO.z0 - 0.6 && p.x > IMMO.x0 - 0.4 && imHaus(p)) p.z = IMMO.z0 - 0.6;                  // Kreppband
     const G = SPERR_GRABBER; if (p.x > G.x0 - 0.3 && p.x < G.x1 + 0.3 && p.z > G.z0 - 0.3 && p.z < G.z1 + 0.3) return fx.toast("🔒", "fehler", 1200);   // Glaswand
   }
-  ziel.pos.copy(p);
+  const route = wegPlanen(ziel.pos, p);
+  ziel.pos.copy(route.shift()); weg.length = 0; weg.push(...route);
 }
 function begrenzen(v, alt) {
-  v.x = Math.max(RAUM.x0 + 0.7, Math.min(RAUM.x1 - 0.9, v.x)); v.z = Math.max(RAUM.z0 + 0.8, Math.min(RAUM.z1 - 0.7, v.z));
+  v.x = Math.max(AUSSEN.x0, Math.min(AUSSEN.x1, v.x)); v.z = Math.max(RAUM.z0 + 0.8, Math.min(AUSSEN.z1, v.z));
   if (!alt) return;
   // Glaswände der Nebenräume: nur durch die Türen
   const r = 0.35;
   const WAENDE = [
     { z: PRAES.z0, von: PRAES.x0, bis: PRAES.x1, tuer: PRAES.tuer }, { z: IMMO.z0, von: IMMO.x0, bis: IMMO.x1, tuer: BESUCHER ? null : IMMO.tuer },
     { x: PRAES.x1, von: PRAES.z0, bis: PRAES.z1 },
+    // Außenhaut des Hauses: nur durch die Eingangstür
+    { z: RAUM.z1, von: RAUM.x0, bis: RAUM.x1, tuer: TUER }, { x: RAUM.x0, von: RAUM.z0, bis: RAUM.z1 }, { x: RAUM.x1, von: RAUM.z0, bis: RAUM.z1 },
   ];
   for (const w of WAENDE) {
     if (w.z !== undefined) {
@@ -1169,7 +1132,7 @@ async function kanaeleLaden() {
 }
 
 /* ---------- Präsentationsraum (Nebenraum vorne links: langer Tisch, großes Board zum Pitchen) ---------- */
-const PRAES = { x0: RAUM.x0, x1: 1, z0: 13, z1: RAUM.z1, tuer: [-1.7, -0.2] };
+const PRAES = { x0: RAUM.x0, x1: -1.5, z0: 13, z1: RAUM.z1, tuer: [-4.9, -3.4] };
 const praesentation = (() => {
   const { x0, x1, z0, z1 } = PRAES, h = HOEHE;
   const glas = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.9, depthWrite: false });
@@ -2031,7 +1994,7 @@ function schritt(jetzt) {
   karte.zeichnen(dt, t);
   kiLager.takt(dt, t); praesentation.takt(dt); schraenkeTakt(dt); boxTakt(t);
   if (leistung.bild % 6 === 0) immoRaum.takt();
-  if (stadt.blink) { const an = Math.sin(t * 2.2) > 0.2; for (const b of stadt.blink) b.visible = an; }
+  if (welt) welt.takt(t, dt);
   if (!$("wissen_blase").hidden) {
     const w = JSON.parse($("wissen_blase").dataset.welt || "[0,0,0]"), k = tmpV.set(w[0], w[1], w[2]).project(kamera);
     $("wissen_blase").style.left = Math.max(170, Math.min(innerWidth - 170, ((k.x + 1) / 2) * innerWidth)) + "px";
