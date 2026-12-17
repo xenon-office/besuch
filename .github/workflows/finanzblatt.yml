@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["finanzblatt/agent/**", ".github/workflows/finanzblatt.yml"]
   issues:
     types: [opened]
 permissions:
