@@ -181,24 +181,26 @@ def einordnen(geschichten, meldung, quelle, nun):
     if b["punkte"] < 2.0:          # Rauschen gar nicht erst merken
         return None
     mk = regeln.merkmale(meldung["titel"])
+    ak = regeln.anker(meldung["titel"], b)
     zeit = meldung["zeit"] or nun
     for g in geschichten.values():
-        if abs((von_iso(g["zeit"]) - zeit).total_seconds()) > 24 * 3600:
+        abstand = abs((von_iso(g["zeit"]) - zeit).total_seconds())
+        if abstand > 24 * 3600:
             continue
-        if g["titel"] == meldung["titel"] or regeln.gleich(set(g["mk"]), mk):
+        if g["titel"] == meldung["titel"] or regeln.gleich(set(g["mk"]), mk) or (ak and g.get("anker") == ak and abstand < 12 * 3600):
             namen = {q[0] for q in g["quellen"]}
             if quelle["name"] not in namen:
                 g["quellen"].append([quelle["name"], meldung["link"]])
                 if quelle["land"] not in g["laender"]:
                     g["laender"].append(quelle["land"])
             if b["punkte"] > g["basis"]:      # bessere Schlagzeile übernimmt
-                g.update(titel=meldung["titel"], text=meldung["text"] or g["text"], basis=b["punkte"], thema=b["thema"],
+                g.update(titel=meldung["titel"], text=meldung["text"] or g["text"], basis=b["punkte"], thema=b["thema"], anker=ak or g.get("anker"),
                          symbol=b["symbol"], gruende=b["gruende"], prozent=b["prozent"], richtung=b["richtung"])
             return g
     g = {"id": gid(meldung["titel"]), "titel": meldung["titel"], "text": meldung["text"], "zeit": iso(zeit), "erst": iso(nun),
          "quellen": [[quelle["name"], meldung["link"]]], "laender": [quelle["land"]], "basis": b["punkte"],
          "thema": b["thema"], "symbol": b["symbol"], "gruende": b["gruende"], "prozent": b["prozent"],
-         "richtung": b["richtung"], "mk": sorted(mk), "gepusht": False}
+         "richtung": b["richtung"], "mk": sorted(mk), "anker": ak, "gepusht": False}
     geschichten[g["id"]] = g
     return g
 
@@ -245,6 +247,9 @@ def pushen(daten_ordner, geschichten_neu, zustand, nun, ohne_push, protokoll):
 
 
 # ---------------- Hauptlauf ----------------
+AMTLICH = {"Federal Reserve", "EZB"}
+
+
 def lauf(daten_ordner, ohne_push=False, ohne_kurse=False, quellen_datei=None):
     nun = jetzt()
     os.makedirs(daten_ordner, exist_ok=True)
@@ -252,6 +257,24 @@ def lauf(daten_ordner, ohne_push=False, ohne_kurse=False, quellen_datei=None):
     zustand = lade(zpfad, {})
     merk = zustand.setdefault("merk", {})
     geschichten = zustand.setdefault("geschichten", {})
+    if zustand.get("regeln") != regeln.STAND:          # neue Regeln → gemerkte Geschichten neu bewerten
+        for g in geschichten.values():
+            b = regeln.bewerte(g["titel"], g.get("text", ""), 1.0, g["quellen"][0][0] in AMTLICH)
+            g.update(basis=b["punkte"], thema=b["thema"], symbol=b["symbol"], gruende=b["gruende"], anker=regeln.anker(g["titel"], b))
+        reihe = sorted(geschichten.values(), key=lambda g: -g["basis"])
+        for i, a in enumerate(reihe):                 # gleiche Ereignisse zusammenlegen (die stärkste Schlagzeile bleibt)
+            if a["id"] not in geschichten or not a.get("anker"):
+                continue
+            for b2 in reihe[i + 1:]:
+                if b2["id"] in geschichten and b2.get("anker") == a["anker"] \
+                        and abs((von_iso(a["zeit"]) - von_iso(b2["zeit"])).total_seconds()) < 12 * 3600:
+                    for q in b2["quellen"]:
+                        if q[0] not in {x[0] for x in a["quellen"]}:
+                            a["quellen"].append(q)
+                    a["laender"] = sorted(set(a["laender"]) | set(b2["laender"]))
+                    a["gepusht"] = a.get("gepusht") or b2.get("gepusht")
+                    del geschichten[b2["id"]]
+        zustand["regeln"] = regeln.STAND
     quellen = lade(quellen_datei or os.path.join(HIER, "quellen.json"), {"quellen": []})["quellen"]
     status = {"stand": iso(nun), "quellen": []}
     protokoll = []

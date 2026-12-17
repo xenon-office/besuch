@@ -10,7 +10,8 @@ Mehrere Quellen zur selben Geschichte geben später einen Bonus (finanzblatt.py)
 """
 import re
 
-AUFNEHMEN = 4.0      # ab hier steht die Meldung im Blatt
+STAND = "2026-12-17b"  # bei Regeländerung hochzählen → alte Geschichten werden neu bewertet
+AUFNEHMEN = 4.5      # ab hier steht die Meldung im Blatt
 PUSH = 7.0           # ab hier geht eine Push-Nachricht raus
 EXTREM = 9.0         # darf auch nachts pushen
 
@@ -21,8 +22,8 @@ THEMEN = {
         "nikkei", "hang seng", "ftse", "russell 2000", "wall street", "stock market", "stocks", "börse*", "aktienmarkt",
         "leitindex", "märkte", "markets", "futures", "vix", "sell-off", "selloff", "ausverkauf"]),
     "zahlen": ("💰", 3.0, [
-        "earnings", "quarterly", "quarter", "revenue", "guidance", "outlook", "forecast", "eps", "profit warning",
-        "quartalszahl*", "quartal", "umsatz*", "gewinn", "gewinnwarnung*", "prognose", "bilanz", "ausblick", "jahreszahlen"]),
+        "earnings", "quarterly", "revenue", "guidance", "eps", "profit warning",
+        "quartalszahl*", "umsatz*", "gewinn", "gewinnwarnung*", "bilanz", "jahreszahlen"]),
     "zinsen": ("🏦", 3.5, [
         "fed", "federal reserve", "fomc", "powell", "rate cut", "rate hike", "interest rate", "rates", "treasury yields",
         "yields", "bond", "ezb", "ecb", "lagarde", "leitzins*", "zins*", "notenbank*", "zentralbank", "anleihe", "rendite",
@@ -48,19 +49,19 @@ THEMEN = {
     "krise": ("💥", 3.0, [
         "bankrupt*", "chapter 11", "insolven*", "pleite", "default", "zahlungsausfall", "bank run",
         "layoffs", "lays off", "job cuts", "stellenabbau", "entlass*", "kurzarbeit", "recall", "rückruf",
-        "fraud", "betrug", "probe", "ermittlung", "antitrust", "kartell", "lawsuit", "klage", "sec charges", "hack",
-        "cyberangriff*", "krieg*", "airstrike*", "missile*", "rakete*", "invasion", "ceasefire", "waffenruhe", "blackout", "streik", "strike"]),
+        "fraud", "betrug", "antitrust", "kartell", "sec charges",
+        "cyberangriff*", "krieg*", "airstrike*", "missile*", "rakete*", "invasion", "ceasefire", "waffenruhe", "blackout", "streik"]),
 }
 
 # Bewegungs-Verben (EN/DE)
 STARK = [
     "plunge", "plunges", "plummet", "soar", "soars", "surge", "surges", "skyrocket", "tumble", "tumbles", "crash", "crashes",
     "rally", "rallies", "rebound", "pops", "jumps", "jump", "sinks", "sink", "slides", "slumps", "slump", "spikes", "spike",
-    "tanks", "rockets", "record", "all-time high", "record high", "worst day", "best day", "biggest", "historic",
+    "tanks", "rockets", "record", "all-time high", "record high", "worst day", "best day", "market crash", "börsencrash",
     "beats", "beat", "misses", "miss", "tops", "falls short", "cuts", "raises", "slashes", "halts", "bans",
     "stürzt", "absturz*", "bricht ein", "einbruch*", "kurssturz*", "kurssprung*", "springt", "schießt", "rekord*",
     "allzeithoch*", "erholt", "erholung", "bebt", "beben", "brechen ein", "senkt", "erhöht", "hebt", "kappt", "verfehlt",
-    "übertrifft", "schlägt erwartungen", "überrascht", "stoppt", "verbietet", "historisch*",
+    "übertrifft", "schlägt erwartungen", "überrascht", "stoppt", "verbietet",
 ]
 
 # große Namen (Börsenwert, Indexgewicht, Marktwirkung)
@@ -87,10 +88,17 @@ WEG = [
     ("promi", 5.0, ["royal", "prinz", "prince", "königin", "celebrity", "promi", "hochzeit", "wedding", "oscar", "grammy",
                     "dschungelcamp", "taylor swift", "kardashian"]),
     ("meinung", 3.0, ["opinion", "kommentar", "meinung", "podcast", "video:", "watch:", "livestream", "liveblog", "interview",
-                      "commentary", "analysis:", "newsletter", "the week ahead"]),
+                      "commentary", "analysis:", "newsletter", "the week ahead", "need to know", "for those who", "here's what",
+                      "what investors", "what to watch", "explained", "erklärt", "so reagieren"]),
+    ("lau", 1.5, ["mixed", "little changed", "flat", "uneinheitlich", "kaum verändert", "seitwärts"]),
     ("vermischtes", 4.0, ["wetter", "unwetter", "sturm", "glätte", "schnee", "verkehr", "unfall", "polizei", "festnahme",
                           "mord*", "feuerwehr", "lotto", "horoskop", "tier", "zoo"]),
 ]
+
+PERSONEN = {"trump", "powell", "lagarde", "musk", "huang", "buffett", "merz", "xi"}
+
+ZENTRALBANK = {"fed": ["fed", "federal reserve", "fomc", "powell"], "ezb": ["ezb", "ecb", "lagarde", "european central bank", "europäische zentralbank"],
+               "boe": ["bank of england", "boe"], "boj": ["bank of japan", "boj"]}
 
 FLAGGE = {"DE": "🇩🇪", "US": "🇺🇸", "EU": "🇪🇺"}
 
@@ -146,7 +154,10 @@ def bewerte(titel, text="", quelle_gewicht=1.0, amtlich=False):
         if im_titel:
             themen.append((grund, name, sym, im_titel[0].rstrip("*")))
         elif im_text:
-            themen.append((grund / 3, name, sym, im_text[0].rstrip("*")))
+            themen.append((grund / 4, name, sym, im_text[0].rstrip("*")))
+    firmen = [n for n in _treffer(t, NAMEN) if n not in PERSONEN]
+    if firmen and not any(n == "zahlen" for _, n, _, _ in themen) and _treffer(t, ["outlook", "forecast", "quarter", "prognose", "ausblick", "quartal"]):
+        themen.append((THEMEN["zahlen"][1], "zahlen", THEMEN["zahlen"][0], "outlook"))
     themen.sort(reverse=True)
     punkte = 0.0
     thema, symbol = "sonstiges", "•"
@@ -202,11 +213,15 @@ def bewerte(titel, text="", quelle_gewicht=1.0, amtlich=False):
                                          "hebt", "belässt", "zinswende", "zinssenkung*", "zinserhöhung*", "rate decision"]):
         punkte += 2.0
         gruende.append("Entscheid")
+        if not any(_treffer(t, w) for w in ZENTRALBANK.values()):
+            punkte -= 2.0                       # kleine Notenbank (Taiwan, Philippinen …): bewegt die Märkte kaum
     if thema in ("zinsen", "konjunktur") and prozente:
         punkte += 1.5
+    if thema == "zinsen" and "Entscheid" not in gruende and not prozente:
+        punkte -= 1.0
     if re.search(r"overrid\w*\b.{0,30}\bveto|veto.{0,25}overrid", t) or _treffer(t, ["overrides veto", "override veto", "veto override", "government shutdown", "shutdown", "default",
                     "debt ceiling", "martial law", "kriegsrecht", "notstand", "state of emergency"]):
-        punkte += 1.5
+        punkte += 2.0
     if mrd and max(mrd) >= 10 and thema == "deal":
         punkte += 1.0
 
@@ -228,6 +243,12 @@ def bewerte(titel, text="", quelle_gewicht=1.0, amtlich=False):
             punkte -= minus
             gruende.append("−" + art)
 
+    # "Peterson: …" (Gastbeitrag), "How/Why/What …" (Erklärstück)
+    if re.match(r"^\s*[A-ZÄÖÜ][\w.'-]+(?: [A-ZÄÖÜ][\w.'-]+)?:\s", titel) and not re.match(r"^\s*(marktbericht|breaking|eil|update|exklusiv|exclusive|live|börse|dax|stock market today)\b", titel, re.I):
+        punkte -= 3.0
+        gruende.append("−meinung")
+    if re.match(r"^\s*(how|why|what|where|here's|wie|warum|was|wo|wann)\b", titel, re.I):
+        punkte -= 2.0
     # Fragen/Listen sind selten Eil-Meldungen
     if titel.strip().endswith("?"):
         punkte -= 1.0
@@ -240,7 +261,7 @@ def bewerte(titel, text="", quelle_gewicht=1.0, amtlich=False):
 
     # amtliche Quelle (Fed/EZB): nur Zinsentscheide/Geldpolitik zählen
     if amtlich:
-        if thema == "zinsen" or _treffer(t, ["monetary policy", "geldpolitik", "statement", "decision", "beschl"]):
+        if "Entscheid" in gruende or _treffer(t, ["monetary policy", "geldpolitik", "policy statement", "fomc statement", "rate decision", "zinsbeschluss*", "beschl*"]):
             punkte += 2.0
         else:
             punkte -= 3.0
@@ -273,3 +294,28 @@ def gleich(a, b):
         return False
     gemeinsam = len(a & b)
     return gemeinsam >= 3 and gemeinsam / min(len(a), len(b)) >= 0.5
+
+
+
+
+def anker(titel, b):
+    """Gemeinsamer Kern einer Geschichte über verschiedene Schlagzeilen hinweg:
+    gleiche Firma + Zahlen/Deal, gleicher Zinsentscheid, gleiche Marktbewegung (Land + Richtung)."""
+    t = _norm(titel)
+    if b["thema"] in ("zahlen", "deal", "aktie"):
+        firmen = [n.rstrip("*") for n in _treffer(t, NAMEN) if n not in PERSONEN]
+        if firmen:
+            return f"{firmen[0]}:{b['thema']}"
+    if b["thema"] == "zinsen" and "Entscheid" in b["gruende"]:
+        pos = []
+        for bank, woerter in ZENTRALBANK.items():
+            for w in woerter:
+                m = re.search(r"(?<![a-zäöüß0-9])" + re.escape(w) + r"(?![a-zäöüß0-9])", t)
+                if m:
+                    pos.append((m.start(), bank))
+        if pos:
+            return f"zins:{min(pos)[1]}"            # die zuerst genannte Bank handelt
+    if b["thema"] == "index" and b["richtung"]:
+        de = bool(_treffer(t, ["dax", "mdax", "tecdax", "börse*", "frankfurt", "leitindex"]))
+        return f"index:{'de' if de else 'us'}:{b['richtung']}"
+    return None
