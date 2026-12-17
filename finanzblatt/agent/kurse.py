@@ -62,7 +62,13 @@ def von_cnbc():
     for wid, _, _, sym in WERTE:
         q = nach.get(sym)
         if q and _f(q.get("last")) is not None:
-            out[wid] = (_f(q.get("last")), _f(q.get("change_pct")), _zeit())
+            k, d, ch = _f(q.get("last")), _f(q.get("change_pct")), _f(q.get("change"))
+            vor = _f(q.get("previous_day_closing"))
+            if d is None and ch is not None and k and k != ch:
+                d = ch / (k - ch) * 100
+            elif d is None and vor:
+                d = (k / vor - 1) * 100
+            out[wid] = (k, d, _zeit())
     return out
 
 
