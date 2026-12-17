@@ -1,0 +1,59 @@
+# XENON · Finanzblatt-Agent. Läuft alle 10 Minuten (GitHub Actions, öffentliches Repo = kostenlos).
+# Ergebnis liegt im Zweig "finanzblatt-daten" (immer nur ein Commit, kein wachsender Verlauf).
+# Handy-Anmeldung: Issue mit Titel "abo …" (verschlüsselter Code aus der App) → Abo wird eingetragen, Issue geschlossen.
+name: Finanzblatt
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: finanzblatt
+  cancel-in-progress: false
+jobs:
+  lauf:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'abo')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: finanzblatt/agent
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pakete
+        run: pip install --disable-pip-version-check -q "pywebpush>=2.0" "cryptography>=42"
+      - name: Daten holen
+        run: |
+          mkdir -p daten
+          if git fetch -q --depth=1 origin finanzblatt-daten; then git archive FETCH_HEAD | tar -x -C daten; fi
+          ls -la daten
+      - name: Handy anmelden
+        if: github.event_name == 'issues'
+        env:
+          FB_GEHEIM: ${{ secrets.FB_GEHEIM }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTOR: ${{ github.event.issue.user.login }}
+          ISSUE_NR: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python finanzblatt/agent/abo.py --eintragen daten; then T="✓ Handy angemeldet"; else T="✗ nicht angenommen"; fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NR}/comments" -f body="$T" >/dev/null || true
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NR}" -f state=closed >/dev/null || true
+      - name: Finanzblatt-Lauf
+        if: github.event_name != 'issues'
+        env:
+          FB_GEHEIM: ${{ secrets.FB_GEHEIM }}
+        run: python finanzblatt/agent/finanzblatt.py --daten daten
+      - name: Daten speichern
+        run: |
+          cd daten
+          git init -q -b finanzblatt-daten
+          git add -A
+          git -c user.name="XENON Finanzblatt" -c user.email="finanzblatt@users.noreply.github.com" commit -qm "Finanzblatt $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" finanzblatt-daten

@@ -1,0 +1,5 @@
+// Öffentliche Schlüssel und Adressen (keine Geheimnisse). Erzeugt mit agent/abo.py --schluessel.
+export const VAPID = "BBM8MaX3RrrOCP2puuAl8FcegS6lW5LcfDpDYUmoAbnS8O5hv-0zReNd_M1b4F1jPJr3r1eEMx0DEDL5Ltn7aDE";
+export const RSA = "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAnhdThgpukdd0F4q8+JOjBXJd61uTb9tioGDA4xs6ZtkvUvChkNNhAshxpX6ZO3HhOXlP9ZTiennTuQhOIm2n5jn8g6Fhu6Jjtx18rv18m2SMEYoghgvoF9QurTvHIFFa/hsRgB8HUcwLhOpM0isaGDGGDieTOyOdShcsnk1gHZzNy8ABIMUw7V1WAKs4+64RokWcLlt3D5ldcupmblKZ8LjbelBcrh5Xomw7hctVQMzDArMm8xo6uizV54OfigKeTc9lXV4yhGrsxw/2Oae6x4daI3jAlyo+CLhgxKBhu9fydmkbpE1aPJm3LeYeKQCU8Q0hbajHAq/sAp4KpofL/j5edTO88VezWfGQw66AluqvSBFFg1W9rIMzR4Wf4BdZUD0yWxhdwguYbDu/R2RgpoiKe4g2BLuGsZ0NYv/wyCMGB9RZn1CUHpT/kNF5zoKDfZMpyLCTwLwtmDhgfZVZ10HvJnL7+ru6PG1Gj+A3TsrFRhAA6+3wtA8McexcOvfpAgMBAAE=";
+export const DATEN = "https://raw.githubusercontent.com/xenon-office/besuch/finanzblatt-daten/";
+export const ANMELDEN = "https://github.com/xenon-office/besuch/issues/new";

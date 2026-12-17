@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finanzblatt</title>
+<meta name="theme-color" content="#14213a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanzblatt">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="mast">
+  <div class="mast-l">
+    <img src="icon-192.png" alt="">
+    <div><b>Finanzblatt</b><span id="datum"></span></div>
+  </div>
+  <div class="mast-r">
+    <span class="live" id="live"><i></i><time id="stand">–</time></span>
+    <button class="glocke" id="glocke" aria-label="Push">
+      <svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.4-1.8H9.6A2.5 2.5 0 0 0 12 22Zm7-5.5-1.6-1.9V10a5.4 5.4 0 0 0-4.2-5.3V4a1.2 1.2 0 1 0-2.4 0v.7A5.4 5.4 0 0 0 6.6 10v4.6L5 16.5v1h14Z"/></svg>
+      <em></em>
+    </button>
+  </div>
+</header>
+
+<div class="kurse" id="kurse"></div>
+<nav class="filter" id="filter"></nav>
+
+<main id="blatt">
+  <div class="leer" id="leer"><div class="lade"></div></div>
+</main>
+
+<!-- Installieren: iPhone (Teilen → Zum Home-Bildschirm), Android (Knopf) -->
+<div class="sheet" id="install" hidden>
+  <div class="sheet-k">
+    <img src="icon-192.png" alt="" class="sheet-icon">
+    <div class="schritte ios">
+      <div class="schritt"><span class="n">1</span><svg viewBox="0 0 24 24"><path d="M12 3 8 7h3v8h2V7h3l-4-4ZM5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10h-3v2h1v7H7v-7h1v-2H5Z"/></svg></div>
+      <div class="pfeil">→</div>
+      <div class="schritt"><span class="n">2</span><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 7.5h2v3.5h3.5v2H13v3.5h-2V13H7.5v-2H11Z"/></svg><small>Zum Home-Bildschirm</small></div>
+    </div>
+    <button class="los android" id="installieren">Installieren</button>
+    <div class="zeiger ios" aria-hidden="true">↓</div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
