@@ -1,5 +1,5 @@
 // Finanzblatt · Service Worker: App offline verfügbar, Push-Nachrichten anzeigen.
-const VERSION = "fb-1";
+const VERSION = "fb-2";
 const SCHALE = ["./", "index.html", "app.css", "app.js", "schluessel.js", "manifest.webmanifest", "icon-192.png", "badge.png"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SCHALE))); self.skipWaiting(); });

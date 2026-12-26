@@ -363,6 +363,12 @@ def lauf(daten_ordner, ohne_push=False, ohne_kurse=False, quellen_datei=None):
 
     status.update(meldungen=len(blatt["meldungen"]), geschichten=len(geschichten), push=gesendet,
                   protokoll=protokoll[-20:], takt_min=TAKT_MIN)
+    try:
+        import abo
+        js = [q for q in (os.path.join(HIER, "..", "schluessel.js"), os.path.join(HIER, "..", "app", "schluessel.js")) if os.path.exists(q)]
+        status["push_schluessel"] = abo.bereit(js[0]) if js else "?"
+    except Exception as e:
+        status["push_schluessel"] = type(e).__name__
     schreibe(os.path.join(daten_ordner, "status.json"), status)
     schreibe(zpfad, zustand)
     ok = sum(1 for s in status["quellen"] if s["ok"])

@@ -38,6 +38,25 @@ def geheimnis():
     return json.loads(roh)
 
 
+def bereit(app_js):
+    """Passt das Geheimnis zu den öffentlichen Schlüsseln der App? → "ok" | "fehlt" | "ungültig" | "passt nicht" (für status.json)."""
+    from cryptography.hazmat.primitives import serialization as S
+    from cryptography.hazmat.primitives.asymmetric import ec
+    if not os.environ.get("FB_GEHEIM"):
+        return "fehlt"
+    try:
+        g = geheimnis()
+        v = ec.derive_private_key(int.from_bytes(_unb64(g["vapid"]), "big"), ec.SECP256R1()).public_key()
+        r = S.load_pem_private_key(g["rsa"].encode(), None).public_key()
+        vpub = _b64u(v.public_bytes(S.Encoding.X962, S.PublicFormat.UncompressedPoint))
+        rpub = base64.b64encode(r.public_bytes(S.Encoding.DER, S.PublicFormat.SubjectPublicKeyInfo)).decode()
+    except Exception:
+        return "ungültig"
+    with open(app_js, encoding="utf-8") as f:
+        js = f.read()
+    return "ok" if f'"{vpub}"' in js and f'"{rpub}"' in js else "passt nicht"
+
+
 def _aes_schluessel(g):
     return hashlib.sha256(b"xenon-finanzblatt-abos|" + _unb64(g["vapid"])).digest()
 
