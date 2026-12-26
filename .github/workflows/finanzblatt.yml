@@ -1,4 +1,4 @@
-# XENON · Finanzblatt-Agent. Läuft alle 10 Minuten (GitHub Actions, öffentliches Repo = kostenlos).
+# XENON · Finanzblatt-Agent. Alle 10 min bestellt, GitHub startet real etwa alle 30–70 min (öffentliches Repo = kostenlos).
 # Ergebnis liegt im Zweig "finanzblatt-daten" (immer nur ein Commit, kein wachsender Verlauf).
 # Handy-Anmeldung: Issue mit Titel "abo …" (verschlüsselter Code aus der App) → Abo wird eingetragen, Issue geschlossen.
 name: Finanzblatt

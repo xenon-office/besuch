@@ -3,7 +3,7 @@ Blatt schreiben → bei sehr wichtigen Meldungen Push aufs Handy.
 
 Aufruf:  python finanzblatt.py --daten <ordner> [--ohne-push] [--ohne-kurse]
 Der Ordner hält den Zustand zwischen den Läufen (zustand.json) und das Ergebnis (blatt.json, kurse.json, status.json).
-Heute: GitHub Actions alle 10 Minuten. Später: gleicher Aufruf per cron auf dem Oracle-Server.
+Heute: GitHub Actions (alle 10 min bestellt, GitHub startet real etwa alle 30–70 min). Später: gleicher Aufruf per cron auf dem Oracle-Server.
 """
 import argparse
 import email.utils
@@ -26,7 +26,7 @@ import regeln  # noqa: E402
 
 KENNUNG = "XENON-Finanzblatt/1.0 (+https://xenon-office.github.io/besuch/finanzblatt/; RSS-Leser, privat)"
 HIER = os.path.dirname(os.path.abspath(__file__))
-TAKT_MIN = 10
+TAKT_MIN = 45         # realer Takt bei GitHub (Median 42 min); auf dem Oracle-Server wieder 10
 FENSTER_H = 36           # so lange bleibt eine Meldung im Blatt
 MAX_BLATT = 40
 MAX_PUSH_TAG = 10
